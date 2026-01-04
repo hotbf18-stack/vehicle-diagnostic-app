@@ -8,13 +8,13 @@ st.header("Vehicle Information")
 col1, col2 = st.columns(2)
 with col1:
     vehicle_make = st.text_input("Vehicle Make", placeholder="e.g., Toyota")
-    vehicle_model = st.text_input("Vehicle Model", placeholder="e.g., Camry")
+    vehicle_model = st.text_input("Vehicle Model", placeholder="e.g., Corolla Cross")
 with col2:
-    vehicle_year = st.number_input("Vehicle Year", min_value=1900, max_value=2030, step=1)
+    vehicle_year = st.number_input("Vehicle Year", min_value=1900, max_value=2030, value=2023, step=1)
     vehicle_mileage = st.number_input("Current Mileage (km)", min_value=0, step=1000)
 
 st.header("Symptom Description")
-symptoms = st.text_area("Describe the problem(s) or symptoms", height=100, placeholder="e.g., Engine makes rattling noise when accelerating...")
+symptoms = st.text_area("Describe the problem(s) or symptoms", height=100, placeholder="e.g., Car not starting, no crank sound...")
 
 st.header("Diagnostic Checklist")
 
@@ -76,44 +76,40 @@ categories = {
     ]
 }
 
-checked_items = {}
+# Use full item text in a safe key
+checked = {}
+
 for category, items in categories.items():
     st.subheader(category)
     for item in items:
-        key = f"{category}_{item[:30]}"  # Shorten key to avoid issues
-        checked_items[key] = st.checkbox(item, key=key)
+        safe_key = f"{category}|||{item}"
+        checked[safe_key] = st.checkbox(item, key=safe_key)
 
 if st.button("Generate Diagnostic Report"):
     st.markdown("---")
     st.header("📋 Diagnostic Report")
-    st.write(f"**Vehicle:** {vehicle_year or ''} {vehicle_make} {vehicle_model}")
-    st.write(f"**Mileage:** {vehicle_mileage:,} km")
+    
+    year_str = str(vehicle_year) if vehicle_year > 1900 else ""
+    st.write(f"**Vehicle:** {year_str} {vehicle_make} {vehicle_model}".strip())
+    st.write(f"**Mileage:** {f'{vehicle_mileage:,} km' if vehicle_mileage > 0 else 'Not provided'}")
     st.write(f"**Symptoms:** {symptoms or 'None provided'}")
 
     st.subheader("✅ Completed Checks")
-    completed = [item.replace(f"{category}_", "", 1).replace(item[:30], item) 
-                 for key, checked in checked_items.items() 
-                 if checked and (item := [i for i in categories.values() if any(k.endswith(i[:30]) for k in [key])][0][0])]
-    # Simpler version:
-    completed = [item for item, checked in 
-                 [(i, checked_items.get(f"{cat}_{i[:30]}", False)) 
-                  for cat, items in categories.items() for i in items] if checked]
+    completed = [safe_key.split("|||", 1)[1] for safe_key, is_checked in checked.items() if is_checked]
     if completed:
         for item in completed:
             st.write(f"- {item}")
     else:
-        st.info("No items checked yet.")
+        st.info("No items marked as completed yet.")
 
     st.subheader("❌ Pending Items")
-    pending = [item for item, checked in 
-               [(i, checked_items.get(f"{cat}_{i[:30]}", False)) 
-                for cat, items in categories.items() for i in items] if not checked]
+    pending = [safe_key.split("|||", 1)[1] for safe_key, is_checked in checked.items() if not is_checked]
     if pending:
         for item in pending:
             st.write(f"- {item}")
     else:
         st.success("All checks completed! 🎉")
 
-    st.info("This is a reference tool only. Consult a professional mechanic for actual repairs.")
+    st.info("Reference tool only — consult a professional mechanic.")
 
 st.caption("Made with ❤️ using Streamlit")
